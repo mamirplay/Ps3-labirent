@@ -1,0 +1,77 @@
+name: PS3 Labirent PKG
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Oyun dosyalarini al
+        uses: actions/checkout@v4
+
+      - name: Gerekli araclari kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential python3 python3-pip \
+            python3-pil python3-pycryptodome \
+            libelf-dev libgmp-dev libmpfr-dev \
+            libmpc-dev zlib1g-dev jq curl unzip
+
+      - name: PS3 gelistirme araclarini indir
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/ps3dev/ps3dev/releases \
+            > /tmp/releases.json
+          URL=$(jq -r '
+            [.[] | .assets[] |
+            select(.name | test("linux|ubuntu";"i")) |
+            select(.name | test("arm|aarch";"i") | not) |
+            select(.name | test("tar.gz$|tar.xz$|tar.bz2$|tgz$|zip$")) |
+            .browser_download_url][0] // empty
+          ' /tmp/releases.json)
+          if [ -z "$URL" ]; then
+            echo "PS3 SDK arsivi bulunamadi"
+            jq -r '.[].assets[].name' /tmp/releases.json
+            exit 1
+          fi
+          mkdir -p "$HOME/sdk"
+          curl -fL "$URL" -o /tmp/sdk-archive
+          case "$URL" in
+            *.zip) unzip -q /tmp/sdk-archive -d "$HOME/sdk" ;;
+            *) tar -xf /tmp/sdk-archive -C "$HOME/sdk" ;;
+          esac
+          GCC=$(find "$HOME/sdk" -name ppu-gcc -print -quit)
+          test -n "$GCC"
+          SDK=$(dirname "$(dirname "$(dirname "$GCC")")")
+          echo "PS3DEV=$SDK" >> "$GITHUB_ENV"
+          echo "PSL1GHT=$SDK" >> "$GITHUB_ENV"
+          echo "$SDK/bin" >> "$GITHUB_PATH"
+          echo "$SDK/ppu/bin" >> "$GITHUB_PATH"
+          echo "$SDK/spu/bin" >> "$GITHUB_PATH"
+
+      - name: Oyunu derle
+        run: |
+          ppu-gcc --version
+          make
+
+      - name: PKG olustur
+        run: |
+          if ! find . -iname '*.pkg' | grep -q .; then
+            make pkg
+          fi
+
+      - name: PKG dosyasini indirilebilir yap
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAMIR-PS3-Labirent
+          path: "**/*.pkg"
+          if-no-files-found: error
