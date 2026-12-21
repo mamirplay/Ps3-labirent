@@ -1,12 +1,21 @@
+.DEFAULT_GOAL := all
 
-TARGET = labirent
-SOURCES = main.c
+TARGET := labirent
+TITLE := MAMIR Labirent
+APPID := MAMIR0001
+CONTENTID := UP0001-MAMIR0001_00-0000000000000000
 
-CC = gcc
-CFLAGS = -Wall -O2
+include $(PSL1GHT)/ppu_rules
 
-all:
-	$(CC) $(CFLAGS) $(SOURCES) -o $(TARGET)
+CFLAGS := -O2 -Wall $(MACHDEP) $(LIBPSL1GHT_INC)
+LIBS := -lm -lsysutil -lio -llv2
 
-clean:
-	rm -f $(TARGET)
+.PHONY: all pkg clean
+
+all: $(TARGET).elf
+
+$(TARGET).elf: main.c ; ppu-gcc $(CFLAGS) $< -o $@ $(LIBPSL1GHT_LIB) $(LIBS)
+
+pkg: $(TARGET).pkg
+
+clean: ; rm -rf build *.elf *.self *.pkg
