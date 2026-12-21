@@ -8,7 +8,7 @@ CONTENTID := UP0001-MAMIR0001_00-0000000000000000
 include $(PSL1GHT)/ppu_rules
 
 CFLAGS := -O2 -Wall $(MACHDEP) $(LIBPSL1GHT_INC)
-LIBS := -lm -lsysutil -lio -llv2
+LIBS := -lrsx -lgcm_sys -lio -lsysutil -lsysmodule -lm -llv2
 
 .PHONY: all pkg clean
 
